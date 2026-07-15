@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Hoeveel Vietnamese loempia's had je al kunnen eten terwijl je laptop niet gelockt was?">
+    <meta property="og:title" content="Lekker! Vietnamese Loempia">
+    <meta property="og:description" content="Tijd om krokante loempia's te trakteren.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="assets/og.png">
+    <title>Lekker! Vietnamese Loempia</title>
+
+    <style>
+      :root {
+        color-scheme: dark;
+        --text: #fffdf8;
+        --muted: rgba(255, 253, 248, 0.87);
+      }
+
+      * { box-sizing: border-box; }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        background: #18110b;
+        color: var(--text);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      button { font: inherit; }
+
+      .hero {
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          linear-gradient(rgba(12, 7, 3, 0.12), rgba(12, 7, 3, 0.38)),
+          url("assets/loempia-hero.png") center / cover no-repeat;
+      }
+
+      .glass-card {
+        width: min(900px, 100%);
+        padding: 28px 26px;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 18px;
+        background: rgba(0, 0, 0, 0.57);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
+        text-align: center;
+        line-height: 1.35;
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+      }
+
+      h1 {
+        margin: 0 0 14px;
+        font-size: clamp(22px, 3.2vw, 34px);
+        font-weight: 800;
+        text-wrap: balance;
+      }
+
+      p {
+        margin: 10px 0;
+        color: var(--muted);
+        font-size: clamp(16px, 2.2vw, 20px);
+      }
+
+      strong {
+        color: var(--text);
+        font-weight: 800;
+      }
+
+      .count {
+        margin: 6px 0 0;
+        color: var(--text);
+        font-size: clamp(38px, 6vw, 64px);
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        line-height: 1.05;
+      }
+
+      button {
+        margin-top: 14px;
+        padding: 10px 14px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.14);
+        color: var(--text);
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 160ms ease, transform 160ms ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.22);
+        transform: translateY(-1px);
+      }
+
+      button:focus-visible {
+        outline: 3px solid #ffd36c;
+        outline-offset: 3px;
+      }
+
+      button:disabled {
+        cursor: default;
+        opacity: 0.78;
+      }
+
+      .sound-status {
+        min-height: 16px;
+        margin-top: 10px;
+        font-size: 12px;
+        opacity: 0.86;
+      }
+
+      @media (max-width: 640px) {
+        .hero {
+          padding: 16px;
+          background-position: 58% center;
+        }
+
+        .glass-card { padding: 24px 18px; }
+        .count span:last-child { display: block; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        button { transition: none; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="hero">
+      <section class="glass-card" aria-live="polite">
+        <h1>
+          Uh-oh! Je laptop is al sinds
+          <strong id="since-time">--:--</strong> niet gelockt.
+        </h1>
+
+        <p>
+          Dat is inmiddels <strong id="elapsed">0 seconden</strong> geleden.
+        </p>
+
+        <p>Wist je dat je elke veertig seconden een loempia kunt eten?</p>
+        <p>Dat zou betekenen dat je nu ongeveer</p>
+
+        <div class="count" id="count" aria-label="1 loempia">
+          <span id="count-number">1</span>
+          <span id="count-label">loempia</span>
+        </div>
+
+        <p>zou moeten trakteren!</p>
+        <p>Ga jij ze even halen? Krokant en warm zijn ze het lekkerste!</p>
+
+        <button type="button" id="sound-button">🔊 Geluid inschakelen</button>
+        <div class="sound-status" id="sound-status" role="status">
+          Klik op de knop hierboven voor een leuke extra!
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const intervalSeconds = 40;
+        const startTime = Date.now();
+        let previousCount = 1;
+        let audioContext = null;
+        let soundEnabled = false;
+
+        const sinceTime = document.getElementById("since-time");
+        const elapsed = document.getElementById("elapsed");
+        const count = document.getElementById("count");
+        const countNumber = document.getElementById("count-number");
+        const countLabel = document.getElementById("count-label");
+        const soundButton = document.getElementById("sound-button");
+        const soundStatus = document.getElementById("sound-status");
+
+        const pad2 = (value) => String(value).padStart(2, "0");
+
+        function formatTime(timestamp) {
+          const date = new Date(timestamp);
+          return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+        }
+
+        function formatElapsed(totalSeconds) {
+          const minutes = Math.floor(totalSeconds / 60);
+          const seconds = totalSeconds % 60;
+          const minuteText = minutes === 1 ? "1 minuut" : `${minutes} minuten`;
+          const secondText = seconds === 1 ? "1 seconde" : `${seconds} seconden`;
+          return minutes === 0 ? secondText : `${minuteText} en ${secondText}`;
+        }
+
+        function playChime() {
+          if (!audioContext) return;
+
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(659, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(
+            988,
+            audioContext.currentTime + 0.12,
+          );
+          gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+          gain.gain.exponentialRampToValueAtTime(
+            0.18,
+            audioContext.currentTime + 0.02,
+          );
+          gain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            audioContext.currentTime + 0.35,
+          );
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start();
+          oscillator.stop(audioContext.currentTime + 0.38);
+        }
+
+        function update() {
+          const totalSeconds = Math.max(
+            0,
+            Math.floor((Date.now() - startTime) / 1000),
+          );
+          const loempiaCount = Math.floor(totalSeconds / intervalSeconds) + 1;
+          const label = loempiaCount === 1 ? "loempia" : "loempia’s";
+
+          elapsed.textContent = formatElapsed(totalSeconds);
+          countNumber.textContent = String(loempiaCount);
+          countLabel.textContent = label;
+          count.setAttribute("aria-label", `${loempiaCount} ${label}`);
+
+          if (loempiaCount > previousCount && soundEnabled) playChime();
+          previousCount = loempiaCount;
+        }
+
+        sinceTime.textContent = formatTime(startTime);
+        update();
+        window.setInterval(update, 250);
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) update();
+        });
+
+        soundButton.addEventListener("click", async () => {
+          try {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            audioContext = new Context();
+            await audioContext.resume();
+            soundEnabled = true;
+            soundButton.textContent = "🔊 Geluid staat aan";
+            soundButton.disabled = true;
+            soundStatus.textContent = "🎉 Feest! Wacht maar af…";
+            playChime();
+          } catch (error) {
+            soundEnabled = false;
+            soundStatus.textContent =
+              "Geluid is geblokkeerd. Probeer het nog een keer.";
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
